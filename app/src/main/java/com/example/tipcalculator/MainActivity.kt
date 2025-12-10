@@ -4,8 +4,11 @@ import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
+import androidx.annotation.DrawableRes
+import androidx.annotation.StringRes
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
@@ -20,8 +23,10 @@ import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.CenterAlignedTopAppBar
 import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
+import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextField
 import androidx.compose.material3.TopAppBarDefaults.topAppBarColors
@@ -33,13 +38,17 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import com.example.tipcalculator.ui.theme.TipCalculatorTheme
 import java.text.NumberFormat
+import kotlin.math.ceil
+
 
 class MainActivity : ComponentActivity() {
     @OptIn(ExperimentalMaterial3Api::class)
@@ -61,8 +70,8 @@ class MainActivity : ComponentActivity() {
                                 )
                             },
                             colors = topAppBarColors(
-                                containerColor = MaterialTheme.colorScheme.tertiary,
-                                titleContentColor = MaterialTheme.colorScheme.onPrimary
+                                containerColor = MaterialTheme.colorScheme.error,
+                                titleContentColor = MaterialTheme.colorScheme.outlineVariant
                             )
                         )
                     },
@@ -89,18 +98,29 @@ fun TipCalculatorLayout(modifier: Modifier = Modifier) {
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.Center
     ) {
-        var amountInput by remember {mutableStateOf("0")}
+        var amountInput by remember {mutableStateOf("")}
         val amount = amountInput.toDoubleOrNull() ?: 0.0
-        val tip = calculateTip(amount)
+        var tipPercentInput by remember {mutableStateOf("")}
+        val tipPercent = tipPercentInput.toDoubleOrNull() ?: 0.0
+        var roundUp by remember { mutableStateOf(false) }
+        val tip = calculateTip(amount, tipPercent, roundUp)
+
 
         Text(
             text = stringResource(R.string.calculate_tip),
+            color = MaterialTheme.colorScheme.onError,
             modifier = Modifier
                 .padding(bottom = 16.dp, top = 40.dp)
                 .align(alignment = Alignment.Start)
         )
 
-        EditTextField(
+        EditNumberField(
+            label = R.string.bill_amount,
+            leadingIcon = R.drawable.money_bill_svgrepo_com,
+            keyboardOptions = KeyboardOptions.Default.copy(
+                keyboardType = KeyboardType.Number,
+                imeAction = ImeAction.Next
+            ),
             value = amountInput,
             onValueChange = {amountInput = it},
             modifier = Modifier
@@ -108,8 +128,31 @@ fun TipCalculatorLayout(modifier: Modifier = Modifier) {
                 .fillMaxWidth()
         )
 
+        EditNumberField(
+            label = R.string.tip_percentage,
+            leadingIcon = R.drawable.percent_svgrepo_com,
+            keyboardOptions = KeyboardOptions.Default.copy(
+                keyboardType = KeyboardType.Number,
+                imeAction = ImeAction.Done
+            ),
+            value = tipPercentInput,
+            onValueChange = {tipPercentInput = it},
+            modifier = Modifier
+                .padding(bottom = 28.dp)
+                .fillMaxWidth()
+        )
+
+        RoundTheTipRow(
+            roundUp = roundUp,
+            onRoundUpChanged = {roundUp = it},
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(bottom = 24.dp)
+        )
+
         Text(
             text = stringResource(R.string.tip_amount, tip),
+            color = MaterialTheme.colorScheme.onError,
             style = MaterialTheme.typography.displaySmall
         )
         Spacer(Modifier.height(150.dp))
@@ -117,24 +160,53 @@ fun TipCalculatorLayout(modifier: Modifier = Modifier) {
 }
 
 @Composable
-fun EditTextField(
+fun EditNumberField(
+    @StringRes label: Int,
+    @DrawableRes leadingIcon: Int,
+    keyboardOptions: KeyboardOptions,
     value: String,
     onValueChange: (String) -> Unit,
     modifier: Modifier = Modifier,
 ) {
     TextField(
         value = value,
+        leadingIcon = { Icon(painter = painterResource(leadingIcon), contentDescription = null) },
         onValueChange = onValueChange,
-        label = { Text(stringResource(R.string.bill_amount)) },
+        label = { Text(stringResource(label)) },
         singleLine = true,
-        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+        keyboardOptions = keyboardOptions,
         modifier = modifier,
     )
 }
 
-private fun calculateTip(amount: Double, tipPercent: Double = 15.0): String {
-    val amount = (tipPercent / 100) * amount
-    return NumberFormat.getCurrencyInstance().format(amount)
+@Composable
+fun RoundTheTipRow(
+    roundUp: Boolean,
+    onRoundUpChanged: (Boolean) -> Unit,
+    modifier: Modifier = Modifier
+) {
+    Row(
+        horizontalArrangement = Arrangement.SpaceBetween,
+        verticalAlignment = Alignment.CenterVertically,
+        modifier = modifier
+    ) {
+        Text(
+            text = stringResource(R.string.round_up_tip),
+            color = MaterialTheme.colorScheme.onError
+        )
+        Switch(
+            checked = roundUp,
+            onCheckedChange = onRoundUpChanged
+        )
+    }
+}
+
+private fun calculateTip(amount: Double, tipPercent: Double, roundUp: Boolean): String {
+    var tipAmount = (tipPercent / 100) * amount
+    if (roundUp)
+        tipAmount = ceil(tipAmount)
+
+    return NumberFormat.getCurrencyInstance().format(tipAmount)
 }
 
 @Preview(showBackground = true)
